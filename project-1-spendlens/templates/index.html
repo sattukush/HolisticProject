@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpendLens — Personal Cashflow &amp; Subscription Intelligence</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">SL</div>
+        <div>
+          <div class="brand-name">SpendLens</div>
+          <div class="brand-sub">Cashflow Intelligence</div>
+        </div>
+      </div>
+
+      <nav class="nav-menu" aria-label="Primary Navigation">
+        <button class="nav-item active" data-tab="overview">
+          <span class="nav-dot"></span> Overview
+        </button>
+        <button class="nav-item" data-tab="transactions">
+          <span class="nav-dot"></span> Transactions
+        </button>
+        <button class="nav-item" data-tab="subscriptions">
+          <span class="nav-dot"></span> Subscriptions &amp; Simulator
+        </button>
+        <button class="nav-item" data-tab="budgets">
+          <span class="nav-dot"></span> Budgets &amp; Rules
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="control-group">
+          <label for="monthSelector">Active Month</label>
+          <select id="monthSelector" class="select-input"></select>
+        </div>
+        <button id="themeToggleBtn" class="btn btn-ghost btn-full" type="button">
+          Switch to Light Mode
+        </button>
+        <button id="resetSampleBtn" class="btn btn-ghost btn-full" type="button">
+          Reset Sample Data
+        </button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <h1 id="pageTitle">Cashflow Overview</h1>
+          <p id="pageSubtitle" class="muted">
+            Real-time spend telemetry, recurring leak detection, and runway forecasts
+          </p>
+        </div>
+        <div class="topbar-actions">
+          <button id="openCsvModalBtn" class="btn btn-secondary" type="button">
+            Import CSV
+          </button>
+          <a id="exportCsvLink" class="btn btn-secondary" href="/api/transactions/export-csv">
+            Export CSV
+          </a>
+          <button id="openTxModalBtn" class="btn btn-primary" type="button">
+            + Add Transaction
+          </button>
+        </div>
+      </header>
+
+      <!-- TAB 1: OVERVIEW -->
+      <section id="tab-overview" class="tab-panel active">
+        <div class="kpi-grid">
+          <article class="kpi-card">
+            <span class="kpi-label">Monthly Income</span>
+            <strong id="kpiIncome" class="kpi-value positive">$0.00</strong>
+            <span class="kpi-meta" id="kpiTxCount">0 transactions this month</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">Monthly Spend</span>
+            <strong id="kpiExpense" class="kpi-value negative">$0.00</strong>
+            <span class="kpi-meta">Categorized outflows</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">Net Cashflow</span>
+            <strong id="kpiNet" class="kpi-value">$0.00</strong>
+            <span class="kpi-meta" id="kpiSavingsRate">0% savings rate</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">Subscription Burn</span>
+            <strong id="kpiSubBurn" class="kpi-value warning">$0.00/mo</strong>
+            <span class="kpi-meta" id="kpiAnnualSub">$0.00/yr projected</span>
+          </article>
+        </div>
+
+        <div class="grid-two-wide">
+          <article class="panel">
+            <div class="panel-header">
+              <h2>Monthly Income vs. Spend Trend</h2>
+              <span class="badge">Multi-Month</span>
+            </div>
+            <div id="trendChart" class="chart-container"></div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <h2>Category Distribution</h2>
+              <span id="activeMonthBadge" class="badge">---</span>
+            </div>
+            <div class="donut-layout">
+              <div id="donutChart" class="donut-container"></div>
+              <div id="categoryLegend" class="legend-list"></div>
+            </div>
+          </article>
+        </div>
+
+        <div class="grid-two">
+          <article class="panel">
+            <div class="panel-header">
+              <h2>Budget Guardrails &amp; Pace</h2>
+              <span class="badge">Live Forecast</span>
+            </div>
+            <div id="budgetOverviewList" class="stack-list"></div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <h2>Smart Alerts &amp; Spend Anomalies</h2>
+              <span class="badge badge-warn">Engine</span>
+            </div>
+            <div id="alertsList" class="stack-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB 2: TRANSACTIONS -->
+      <section id="tab-transactions" class="tab-panel">
+        <article class="panel">
+          <div class="filter-bar">
+            <input
+              id="txSearchInput"
+              type="search"
+              class="text-input"
+              placeholder="Search merchant, notes, or category..."
+            />
+            <select id="txCategoryFilter" class="select-input">
+              <option value="">All Categories</option>
+              {% for cat in categories %}
+              <option value="{{ cat }}">{{ cat }}</option>
+              {% endfor %}
+            </select>
+            <select id="txTypeFilter" class="select-input">
+              <option value="">All Types</option>
+              <option value="expense">Expenses Only</option>
+              <option value="income">Income Only</option>
+            </select>
+            <label class="checkbox-inline">
+              <input id="txAllMonthsToggle" type="checkbox" />
+              All Months
+            </label>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Merchant / Description</th>
+                  <th>Category</th>
+                  <th>Type</th>
+                  <th class="num">Amount</th>
+                  <th class="num">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="txTableBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- TAB 3: SUBSCRIPTIONS & SIMULATOR -->
+      <section id="tab-subscriptions" class="tab-panel">
+        <div class="grid-two-wide">
+          <article class="panel">
+            <div class="panel-header">
+              <h2>Detected Recurring Subscriptions</h2>
+              <span id="subCountBadge" class="badge">0 detected</span>
+            </div>
+            <p class="muted small-note">
+              Automatically detected by cadence regularity (weekly/monthly/annual) and low price variance. Toggle items to simulate cancellations.
+            </p>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Simulate Cancel</th>
+                    <th>Merchant</th>
+                    <th>Cadence</th>
+                    <th>Next Charge</th>
+                    <th>Confidence</th>
+                    <th class="num">Monthly</th>
+                    <th class="num">Annual</th>
+                  </tr>
+                </thead>
+                <tbody id="subscriptionsBody"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <h2>What-If Savings Simulator</h2>
+              <span class="badge badge-good">Interactive</span>
+            </div>
+            <div class="sim-controls">
+              <div class="slider-group">
+                <div class="slider-head">
+                  <label for="diningTrimSlider">Trim Dining &amp; Coffee Spend</label>
+                  <strong id="diningTrimLabel">0%</strong>
+                </div>
+                <input id="diningTrimSlider" type="range" min="0" max="60" step="5" value="0" />
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-head">
+                  <label for="shoppingTrimSlider">Trim Shopping Spend</label>
+                  <strong id="shoppingTrimLabel">0%</strong>
+                </div>
+                <input id="shoppingTrimSlider" type="range" min="0" max="60" step="5" value="0" />
+              </div>
+            </div>
+
+            <div class="sim-results">
+              <div class="sim-metric">
+                <span>Monthly Savings Unlocked</span>
+                <strong id="simMonthlySavings" class="positive">$0.00</strong>
+              </div>
+              <div class="sim-metric">
+                <span>12-Month Retained Cash</span>
+                <strong id="simAnnualSavings" class="positive">$0.00</strong>
+              </div>
+              <div class="sim-metric">
+                <span>5-Year Wealth Impact (5% APY)</span>
+                <strong id="simFiveYearSavings" class="positive">$0.00</strong>
+              </div>
+              <div class="sim-metric">
+                <span>Projected New Savings Rate</span>
+                <strong id="simNewRate">0%</strong>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB 4: BUDGETS & RULES -->
+      <section id="tab-budgets" class="tab-panel">
+        <div class="grid-two">
+          <article class="panel">
+            <div class="panel-header">
+              <h2>Monthly Category Budgets</h2>
+              <span class="badge">SQLite Persisted</span>
+            </div>
+            <form id="budgetForm" class="inline-form">
+              <select id="budgetCategoryInput" class="select-input" required>
+                {% for cat in categories if cat != "Income" %}
+                <option value="{{ cat }}">{{ cat }}</option>
+                {% endfor %}
+              </select>
+              <input
+                id="budgetLimitInput"
+                type="number"
+                step="10"
+                min="10"
+                class="text-input"
+                placeholder="Monthly limit ($)"
+                required
+              />
+              <button class="btn btn-primary" type="submit">Save Limit</button>
+            </form>
+            <div id="budgetManageList" class="stack-list mt-16"></div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <h2>Auto-Categorization Merchant Rules</h2>
+              <span class="badge">Rule Engine</span>
+            </div>
+            <p class="muted small-note">
+              Adding a rule immediately reclassifies matching historical expense transactions.
+            </p>
+            <form id="ruleForm" class="inline-form">
+              <input
+                id="ruleKeywordInput"
+                type="text"
+                class="text-input"
+                placeholder="Keyword (e.g. TRADER JOE)"
+                minlength="2"
+                required
+              />
+              <select id="ruleCategoryInput" class="select-input" required>
+                {% for cat in categories if cat != "Income" %}
+                <option value="{{ cat }}">{{ cat }}</option>
+                {% endfor %}
+              </select>
+              <button class="btn btn-primary" type="submit">Add &amp; Apply</button>
+            </form>
+            <div id="rulesList" class="stack-list mt-16"></div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ADD / EDIT TRANSACTION MODAL -->
+  <div id="txModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="txModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="txModalTitle">Add Transaction</h3>
+        <button id="closeTxModalBtn" class="icon-btn" type="button">&times;</button>
+      </div>
+      <form id="txForm" class="modal-form">
+        <input type="hidden" id="txEditId" />
+        <label>
+          Date
+          <input id="txDateInput" type="date" class="text-input" required />
+        </label>
+        <label>
+          Merchant / Description
+          <input id="txDescInput" type="text" class="text-input" placeholder="e.g. BLUE BOTTLE COFFEE" minlength="2" maxlength="140" required />
+        </label>
+        <div class="form-row">
+          <label>
+            Type
+            <select id="txTypeInput" class="select-input">
+              <option value="expense">Expense</option>
+              <option value="income">Income</option>
+            </select>
+          </label>
+          <label>
+            Amount ($)
+            <input id="txAmountInput" type="number" step="0.01" min="0.01" class="text-input" required />
+          </label>
+        </div>
+        <label>
+          Category (leave Auto-Detect for smart rule engine)
+          <select id="txCategoryInput" class="select-input">
+            <option value="">Auto-Detect via Rule Engine</option>
+            {% for cat in categories %}
+            <option value="{{ cat }}">{{ cat }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>
+          Notes
+          <input id="txNotesInput" type="text" class="text-input" placeholder="Optional context" maxlength="240" />
+        </label>
+        <div class="modal-actions">
+          <button id="cancelTxModalBtn" class="btn btn-ghost" type="button">Cancel</button>
+          <button class="btn btn-primary" type="submit">Save Transaction</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- CSV IMPORT MODAL -->
+  <div id="csvModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="csvModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="csvModalTitle">Import Bank Statement (CSV)</h3>
+        <button id="closeCsvModalBtn" class="icon-btn" type="button">&times;</button>
+      </div>
+      <form id="csvForm" class="modal-form">
+        <p class="muted small-note">
+          Requires columns <code>date, description, amount</code> (negative for expense or optional <code>type</code> column). Duplicate rows are automatically skipped.
+        </p>
+        <label>
+          Choose CSV File
+          <input id="csvFileInput" type="file" accept=".csv,text/csv" class="text-input" />
+        </label>
+        <label>
+          Or Paste CSV Content
+          <textarea id="csvTextInput" rows="6" class="text-input" placeholder="date,description,amount&#10;2026-12-28,BLUE BOTTLE COFFEE,-9.50"></textarea>
+        </label>
+        <div class="modal-actions">
+          <button id="fillSampleCsvBtn" class="btn btn-ghost" type="button">Insert Sample CSV</button>
+          <button class="btn btn-primary" type="submit">Import &amp; Categorize</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
