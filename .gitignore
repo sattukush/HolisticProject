@@ -1,0 +1,19 @@
+# Python environments, cache & databases
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.db
+*.sqlite
+*.sqlite3
+
+# Node.js & Vite build artifacts
+node_modules/
+dist/
+.env
+npm-debug.log*
+
+# IDE / OS noise
+.vscode/
+.DS_Store
+Thumbs.db
