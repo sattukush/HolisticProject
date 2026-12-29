@@ -1,0 +1,15 @@
+{
+  "name": "caresync-server",
+  "version": "1.0.0",
+  "description": "CareSync multi-role clinical triage, scheduling, and patient record API",
+  "main": "src/index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test tests/api.test.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2"
+  }
+}
